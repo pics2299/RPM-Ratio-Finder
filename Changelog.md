@@ -44,7 +44,7 @@
 - Sequences whose ratios are on the border of the accuracy interval are now considered valid;
 - Improved error catching.
 
-**Dec. 26 2026**: *(all known bugs fixed)*
+**Dec. 26 2026**:
 - The layout of the loading page is now dynamic;
 - The layout of the result page when no results are found is now dynamic too;
 - Removed the GitHub link from the error screen, which doesn't work in the itch.io iframe;
