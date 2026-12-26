@@ -25,7 +25,7 @@ function arraysEqualCheck(arr1, arr2) {
   var allEqual;
   if (arr1.length === arr2.length) {
     allEqual = true;
-    for (a = 0; a < arr1.length; a++) {
+    for (let a = 0; a < arr1.length; a++) {
       if (Array.isArray(arr1[a]) && Array.isArray(arr2[a])) {
         allEqual = arraysEqualCheck(arr1[a], arr2[a]) && allEqual;
       } else {
@@ -269,7 +269,7 @@ function solveExpr(expr) {
               expr[1] = [expr[0][0] - expr[2][0]];
             }
           } else {
-            if (expr[1] === "*") {
+            if (expr[1] === "*" || expr[1] === "m") {
               if (settingsList[settingsList.length - 1][1]) {
                 expr[1] = reduceFrac([expr[0][0] * expr[2][0], expr[0][1] * expr[2][1]]);
               } else {
@@ -320,12 +320,21 @@ function solveExpr(expr) {
                       let base = [parseFloat(expr[0][0]), parseFloat(expr[0][1])];
                       let pow_den = parseFloat(expr[2][1]);
                       let test = true;
-                      for (let i of [0, 1]) {
-                        test = test && BigInt(Math.round(base[i] ** (1 / pow_den))) ** expr[2][1] === expr[0][i];
+                      try {
+                        for (let i of [0, 1]) {
+                          test = test && BigInt(Math.round(base[i] ** (1 / pow_den))) ** expr[2][1] === expr[0][i];
+                        }
+                      } catch {
+                        test = false;
                       }
                       if (test) {
+                        if (expr[2][0] < 0n) {
+                          base.reverse();
+                          expr[2][0] *= -1n;
+                        }
                         expr[1] = [BigInt(Math.round(base[0] ** (1 / pow_den))) ** expr[2][0]];
                         expr[1].push(BigInt(Math.round(base[1] ** (1 / pow_den))) ** expr[2][0]);
+                        expr[1] = reduceFrac(expr[1]);
                       } else {
                         settingsList[settingsList.length - 1][1] = false;
                         expr[0] = floatConv(expr[0]);
@@ -371,17 +380,11 @@ function addRatio() {
     for (i = 0; i < currentSettings.length; i++) {
       settingsList[settingsList.length - 1].push(currentSettings[i]);
     }
-    if (!(settingsList[settingsList.length - 1][4])) {
-      settingsList[settingsList.length - 1][1] = false;
-    } else {
-      if (!(settingsList[settingsList.length - 1][3] || settingsList[settingsList.length - 1][5])) {
-        settingsList[settingsList.length - 1][1] = true;
-      }
-    }
+    settingsList[settingsList.length - 1][1] = true;
     inputError = inputString.length === 0;
     var ongoing;
     let step = 0;
-    const nonDigitChar = ["(", ")", "+", "-", "*", "/", "^"];
+    const nonDigitChar = ["(", ")", "+", "-", "*", "/", "m", "^"];
     while (!(inputError)) {
       if (step === 0) {
         for (i = 0; i < inputString.length; i++) {
@@ -416,7 +419,7 @@ function addRatio() {
             inputString.splice(i + 1, 0, "*");
           }
         }
-        for (i = 0; i < inputString.length; i++) {
+        for (i = inputString.length - 1; i > -1; i--) {
           let check = inputString[i] === "-";
           let minusAfterExp = false;
           if (i > 0) {
@@ -446,7 +449,7 @@ function addRatio() {
                             k++;
                           } else {
                             if (p2 === 0) {
-                              if (nonDigitChar.some(c => inputString[k] === c)) {
+                              if (["(", ")", "+", "-", "*", "/", "m"].some(c => inputString[k] === c)) {
                                 ongoing2 = false;
                                 inputString.splice(k, 0, ")");
                               } else {
@@ -468,7 +471,7 @@ function addRatio() {
                           inputError = true;
                         }
                       }
-                      inputString.splice(i + 1, 0, "*");
+                      inputString.splice(i + 1, 0, "m");
                       inputString.splice(i + 1, 0, ")");
                       inputString.splice(i + 1, 0, "1");
                       inputString.splice(i, 0, "0");
@@ -503,11 +506,11 @@ function addRatio() {
             }
           }
         }
-        if ([")","+","-","*","/","^"].some(c => inputString[0] === c) || ["(","+","-","*","/","^"].some(c => inputString[inputString.length - 1] === c)) {
+        if ([")", "+", "-", "*", "/", "^"].some(c => inputString[0] === c) || ["(", "+", "-", "*", "/", "^"].some(c => inputString[inputString.length - 1] === c)) {
           inputError = true;
         }
         for (i = 1; i < inputString.length; i++) {
-          if ([")","+","-","*","/","^"].some(c => inputString[i] === c) && ["(","+","-","*","/","^"].some(c => inputString[i - 1] === c)) {
+          if ([")", "+", "-", "*", "/", "^"].some(c => inputString[i] === c) && ["(", "+", "-", "*", "/", "m", "^"].some(c => inputString[i - 1] === c)) {
             inputError = true;
           }
         }
@@ -539,27 +542,23 @@ function addRatio() {
       if (step === 3) {
         for (i = 0; i < inputString.length; i++) {
           if (Array.isArray(inputString[i])) {
-            if (settingsList[settingsList.length - 1][1]) {
-              let dot = 0;
-              while (inputString[i][dot] !== ".") {
-                dot++;
-                if (inputString[i].length === dot) {
-                  inputString[i].push(".");
-                }
+            let dot = 0;
+            while (inputString[i][dot] !== ".") {
+              dot++;
+              if (inputString[i].length === dot) {
+                inputString[i].push(".");
               }
-              inputString[i].splice(dot, 1);
-              let zeros = inputString[i].length - dot;
-              inputString[i] = [BigInt(inputString[i].join("")), BigInt("1" + "0".repeat(zeros))];
-              for (f of [2n, 5n]) {
-                let j = 0;
-                while (inputString[i][0] % f === 0n && j !== zeros) {
-                  inputString[i][0] /= f;
-                  inputString[i][1] /= f;
-                  j++;
-                }
+            }
+            inputString[i].splice(dot, 1);
+            let zeros = inputString[i].length - dot;
+            inputString[i] = [BigInt(inputString[i].join("")), BigInt("1" + "0".repeat(zeros))];
+            for (f of [2n, 5n]) {
+              let j = 0;
+              while (inputString[i][0] % f === 0n && j !== zeros) {
+                inputString[i][0] /= f;
+                inputString[i][1] /= f;
+                j++;
               }
-            } else {
-              inputString[i] = [parseFloat(inputString[i].join(""))];
             }
           }
         }
@@ -590,7 +589,7 @@ function addRatio() {
         inputError = inputError || inputString.some(c => c === "(");
       }
       if (step === 4) {
-        inputString = solveExpr(pemdas(pemdas(pemdas(inputString, ["^"], true), ["*", "/"]), ["+", "-"]));
+        inputString = solveExpr(pemdas(pemdas(pemdas(pemdas(inputString, ["^"], true), ["m"]), ["*", "/"]), ["+", "-"]));
         if (!(inputString[0] > 0) || isNaN(floatConv(inputString)[0])) {
           inputError = true;
         }
@@ -857,12 +856,227 @@ function RPMtoAngle(x) {
     return 0;
   }
 }
+function newWrappedGrid(a, b) {
+  let negList = [];
+  let posList = [];
+  for (let c of a[0]) {
+    if (Array.isArray(c)) {
+      if (c[0] < 0) {
+        negList = negList.concat(Array(c[1]).fill(c[0]));
+      } else {
+        posList = posList.concat(Array(c[1]).fill(c[0]));
+      }
+    } else {
+      if (c < 0) {
+        negList.push(c);
+      } else {
+        posList.push(c);
+      }
+    }
+  }
+  let ACGgridList = [];
+  if (negList.length > posList.length) {
+    for (let excessIndex = 0; excessIndex < negList.length - posList.length; excessIndex++) {
+      ACGgridList.push([0, negList[excessIndex]]);
+    }
+    for (let overlapIndex = 0; overlapIndex < posList.length; overlapIndex++) {
+      ACGgridList.push([posList[overlapIndex], negList[ACGgridList.length]]);
+    }
+  } else {
+    for (let overlapIndex = 0; overlapIndex < negList.length; overlapIndex++) {
+      ACGgridList.push([posList[overlapIndex], negList[overlapIndex]]);
+    }
+    for (let excessIndex = 0; excessIndex < posList.length - negList.length; excessIndex++) {
+      ACGgridList.push([posList[ACGgridList.length], 0]);
+    }
+  }
+  let ACGindex = 0;
+  let repeatList = [];
+  while (ACGindex < ACGgridList.length) {
+    let identical = 1;
+    let ongoing = ACGindex + 1 < ACGgridList.length;
+    while (ongoing) {
+      if (arraysEqualCheck(ACGgridList[ACGindex + identical], ACGgridList[ACGindex])) {
+        identical++;
+        ongoing = ACGindex + identical < ACGgridList.length;
+      } else {
+        ongoing = false;
+      }
+    }
+    if (identical < 6) {
+      ACGindex += identical;
+    } else {
+      ACGgridList.splice(ACGindex, identical - 2 - (identical % 2));
+      repeatList.push([ACGindex, Math.floor(identical / 2)]);
+      ACGindex += 2 + (identical % 2);
+    }
+  }
+  let swapPairs;
+  if (a[1] < 0) {
+    swapPairs = (-a[1] + 1) % 2;
+    if (-a[1] < 6) {
+      ACGgridList = Array(-a[1]).fill(["small", "large"]).concat(ACGgridList);
+      for (let r = 0; r < repeatList.length; r++) {
+        repeatList[r][0] += -a[1];
+      }
+    } else {
+      ACGgridList = Array(2 + ((-a[1]) % 2)).fill(["small", "large"]).concat(ACGgridList);
+      for (let r = 0; r < repeatList.length; r++) {
+        repeatList[r][0] += 2 + ((-a[1]) % 2);
+      }
+      repeatList.unshift([0, Math.floor(-a[1] / 2)]);
+    }
+  } else {
+    swapPairs = (ACGgridList.length + 1) % 2;
+    if (a[1] < 6) {
+      ACGgridList = ACGgridList.concat(Array(a[1]).fill(["large", "small"]));
+    } else {
+      repeatList.push([ACGgridList.length, Math.floor(a[1] / 2)]);
+      ACGgridList = ACGgridList.concat(Array(2 + (a[1] % 2)).fill(["large", "small"]));
+    }
+  }
+  for (let swapIndex = swapPairs; swapIndex < ACGgridList.length; swapIndex += 2) {
+    ACGgridList[swapIndex] = [ACGgridList[swapIndex][1], ACGgridList[swapIndex][0]];
+  }
+  let shaftOnTop = swapPairs === 1;
+  let gridElement = document.createElement("div");
+  gridElement.setAttribute("class", "ACGgrid");
+  if (shaftOnTop) {
+    gridElement.appendChild(libraryDiv.getElementsByClassName("speedometer")[0].cloneNode(true));
+    gridElement.lastChild.classList.add("row1");
+    gridElement.appendChild(document.createElement("div"));
+  } else {
+    gridElement.appendChild(document.createElement("div"));
+    gridElement.appendChild(libraryDiv.getElementsByClassName("speedometer")[0].cloneNode(true));
+    gridElement.lastChild.classList.add("row2");
+    if (a[1] < 0) {
+      gridElement.lastChild.classList.add("high");
+    }
+  }
+  for (let ACGindex2 = 0; ACGindex2 < ACGgridList.length; ACGindex2++) {
+    if (shaftOnTop) {
+      gridElement.appendChild(libraryDiv.getElementsByClassName("shaft")[0].cloneNode(true));
+      gridElement.appendChild(document.createElement("div"));
+    } else {
+      gridElement.appendChild(document.createElement("div"));
+      gridElement.appendChild(libraryDiv.getElementsByClassName("shaft")[0].cloneNode(true));
+      if (ACGgridList[ACGindex2].some(c => c === "large")) {
+        gridElement.lastChild.classList.add("high");
+      }
+    }
+    if (repeatList.length > 0) {
+      if (repeatList[0][0] === ACGindex2) {
+        let repeatParent = gridElement.children[gridElement.children.length - 2];
+        repeatParent.prepend(libraryDiv.getElementsByClassName("repeat")[0].cloneNode(true));
+        repeatParent.firstChild.children[6].children[0].appendChild(document.createTextNode("x" + repeatList[0][1]));
+        repeatList.shift();
+      }
+    }
+    if (ACGgridList[ACGindex2].some(c => c === "large")) {
+      gridElement.appendChild(libraryDiv.getElementsByClassName(ACGgridList[ACGindex2][0])[0].cloneNode(true));
+      gridElement.appendChild(libraryDiv.getElementsByClassName(ACGgridList[ACGindex2][1])[0].cloneNode(true));
+      gridElement.lastChild.classList.add("high");
+    } else {
+      gridElement.appendChild(libraryDiv.getElementsByClassName("row1")[0].cloneNode(true));
+      if (ACGgridList[ACGindex2][0] === 0) {
+        gridElement.lastChild.classList.add("ECD");
+      } else {
+        gridElement.lastChild.classList.add("ACG");
+        if (ACGgridList[ACGindex2][0] > 0) {
+          gridElement.lastChild.children[3].classList.add("inputNotes");
+          gridElement.lastChild.children[3].children[0].appendChild(document.createTextNode(ACGgridList[ACGindex2][0]));
+        } else {
+          gridElement.lastChild.children[3].classList.add("outputNotes");
+          gridElement.lastChild.children[3].children[0].appendChild(document.createTextNode(-ACGgridList[ACGindex2][0]));
+        }
+      }
+      gridElement.appendChild(libraryDiv.getElementsByClassName("row2")[0].cloneNode(true));
+      if (ACGgridList[ACGindex2][1] === 0) {
+        gridElement.lastChild.classList.add("ECD");
+      } else {
+        gridElement.lastChild.classList.add("ACG");
+        if (ACGgridList[ACGindex2][1] > 0) {
+          gridElement.lastChild.children[4].classList.add("inputNotes");
+          gridElement.lastChild.children[4].children[0].appendChild(document.createTextNode(ACGgridList[ACGindex2][1]));
+        } else {
+          gridElement.lastChild.children[4].classList.add("outputNotes");
+          gridElement.lastChild.children[4].children[0].appendChild(document.createTextNode(-ACGgridList[ACGindex2][1]));
+        }
+      }
+    }
+    shaftOnTop = !(shaftOnTop);
+  }
+  if (shaftOnTop) {
+    gridElement.appendChild(libraryDiv.getElementsByClassName("shaft")[0].cloneNode(true));
+    gridElement.appendChild(document.createElement("div"));
+    gridElement.appendChild(libraryDiv.getElementsByClassName("speedometer")[0].cloneNode(true));
+    gridElement.lastChild.classList.add("row1");
+  } else {
+    gridElement.appendChild(document.createElement("div"));
+    gridElement.appendChild(libraryDiv.getElementsByClassName("shaft")[0].cloneNode(true));
+    gridElement.appendChild(document.createElement("div"));
+    gridElement.appendChild(libraryDiv.getElementsByClassName("speedometer")[0].cloneNode(true));
+    gridElement.lastChild.classList.add("row2");
+    if (a[1] > 0) {
+      gridElement.lastChild.classList.add("high");
+      gridElement.children[gridElement.children.length - 3].classList.add("high");
+    }
+  }
+  let speedInOut = [0, 0];
+  if (b < 256) {
+    speedInOut = [1, b];
+  } else if (b < 2560) {
+    speedInOut = [0.1, b / 10];
+  } else if (b < 25600) {
+    speedInOut = [0.01, b / 100];
+  } else if (b !== Infinity) {
+    speedInOut[1] = b;
+    while (!(speedInOut[1] < 256)) {
+      speedInOut[1] /= 10;
+    }
+  } else {
+    let c = [Array.from(String(targetRatios[b][0])), Array.from(String(targetRatios[b][1]))];
+    for (d of [0, 1]) {
+      if (c[d].length > 7) {
+        c[d].splice(7, c[d].length - 7);
+      }
+      c[d] = parseInt(String(c[d]).split(",").join(""));
+    }
+    speedInOut[1] = c[0] / c[1];
+    while (!(speedInOut[1] < 256)) {
+      speedInOut[1] /= 10;
+    }
+    while (speedInOut[1] < 25.6) {
+      speedInOut[1] *= 10;
+    }
+  }
+  let speedCat;
+  for (d of [0, 1]) {
+    gridElement.getElementsByClassName("dialRotate")[d].style.transform = "rotate(" + RPMtoAngle(speedInOut[d]) + "deg)";
+    let dispDiv = gridElement.getElementsByClassName("goggle")[d].children[3];
+    if (speedInOut[d] < 1) {
+      speedCat = "None";
+    } else if (speedInOut[d] < 30) {
+      speedCat = "Slow";
+    } else if (speedInOut[d] < 100) {
+      speedCat = "Moderate";
+    } else {
+      speedCat = "Fast";
+    }
+    dispDiv.classList.add("speed" + speedCat);
+    dispDiv.children[3].appendChild(document.createTextNode(speedCat + " (" + (-Math.round(-100 * speedInOut[d]) / 100) + " RPM)"));
+  }
+  let lastDiv = document.createElement("div");
+  lastDiv.appendChild(gridElement);
+  lastDiv.classList.add("scrollContainer");
+  return lastDiv;
+}
 function targetRPM(targets, settings) {
   var failedExactSearches = [];
   var successfulExactSearches = [];
   var L = Array(targets.length).fill([]);
   for (let a = 0; a < targets.length; a++) {
-    if (settings[a][1]) {
+    if (settings[a][1] && settings[a][4]) {
       let num = targetRatios[a][0];
       let den = targetRatios[a][1];
       let F = [2n, 3n, 5n, 7n, 11n, 13n, 19n, 23n, 29n, 31n];
@@ -933,7 +1147,7 @@ function targetRPM(targets, settings) {
           }
         }
         let L_a = [[]];
-        if (seqLen < 7) {
+        if (seqLen < 7 && seqLen > 1) {
           let error = [[]], F = [[]];
           for (let fact = -Math.abs(L2[14]); fact < Math.abs(L2[14]) + 1; fact++) {
             error[0] = error[0].concat([targets[a] * Math.pow(2, -fact)]);
@@ -1020,7 +1234,17 @@ function targetRPM(targets, settings) {
         for (let r of resultList) {
           if (r[0] > minerror[b][c] && r[0] < maxerror[b][c]) {
             for (let d = 0; d < r[1].length; d++) {
-              L_[b] = L_[b].concat([[r[1][d][0], r[0] * Math.pow(2, F[b][c]), r[1][d][1] + F[b][c]]]);
+              let r2 = r[1][d][0].slice();
+              for (let e = r2.length - 1; e > -1; e--) {
+                if (Array.isArray(r2[e])) {
+                  let repeats = r2[e];
+                  r2.splice(e, 1);
+                  for (let f = 0; f < repeats[1]; f++) {
+                    r2.splice(e, 0, repeats[0]);
+                  }
+                }
+              }
+              L_[b] = L_[b].concat([[r2, r[0] * Math.pow(2, F[b][c]), r[1][d][1] + F[b][c]]]);
             }
           }
         }
@@ -1036,10 +1260,7 @@ function targetRPM(targets, settings) {
       l = 0;
       while (l < L_[b].length) {
         let notInDom, t1, t2;
-        if (targetRatios[_index[b]].length === 0) {
-          t1 = L_[b][l][1];
-          t2 = targets_[b];
-        } else {
+        if (settings_[b][1]) {
           let resultRatio = [1n, 1n];
           for (let ACG of L_[b][l][0]) {
             if (ACG < 0) {
@@ -1058,6 +1279,9 @@ function targetRPM(targets, settings) {
             t1 = BigInt(Math.pow(2, L_[b][l][2])) * resultRatio[0] * targetRatios[_index[b]][1];
             t2 = targetRatios[_index[b]][0] * resultRatio[1];
           }
+        } else {
+          t1 = L_[b][l][1];
+          t2 = targets_[b];
         }
         if (settings_[b][3]) {
           if (settings_[b][4]) {
@@ -1190,223 +1414,11 @@ function targetRPM(targets, settings) {
       for (let a of V) {
         if (score(a) === best) {
           resultDiv.classList.replace("setupDispOFF", "setupDispON");
-          let negList = [];
-          let posList = [];
-          for (let c of a[0]) {
-            if (Array.isArray(c)) {
-              if (c[0] < 0) {
-                negList = negList.concat(Array(c[1]).fill(c[0]));
-              } else {
-                posList = posList.concat(Array(c[1]).fill(c[0]));
-              }
-            } else {
-              if (c < 0) {
-                negList.push(c);
-              } else {
-                posList.push(c);
-              }
-            }
-          }
-          let ACGgridList = [];
-          if (negList.length > posList.length) {
-            for (let excessIndex = 0; excessIndex < negList.length - posList.length; excessIndex++) {
-              ACGgridList.push([0, negList[excessIndex]]);
-            }
-            for (let overlapIndex = 0; overlapIndex < posList.length; overlapIndex++) {
-              ACGgridList.push([posList[overlapIndex], negList[ACGgridList.length]]);
-            }
-          } else {
-            for (let overlapIndex = 0; overlapIndex < negList.length; overlapIndex++) {
-              ACGgridList.push([posList[overlapIndex], negList[overlapIndex]]);
-            }
-            for (let excessIndex = 0; excessIndex < posList.length - negList.length; excessIndex++) {
-              ACGgridList.push([posList[ACGgridList.length], 0]);
-            }
-          }
-          let ACGindex = 0;
-          let repeatList = [];
-          while (ACGindex < ACGgridList.length) {
-            let identical = 1;
-            let ongoing = ACGindex + 1 < ACGgridList.length;
-            while (ongoing) {
-              if (arraysEqualCheck(ACGgridList[ACGindex + identical], ACGgridList[ACGindex])) {
-                identical++;
-                ongoing = ACGindex + identical < ACGgridList.length;
-              } else {
-                ongoing = false;
-              }
-            }
-            if (identical < 6) {
-              ACGindex += identical;
-            } else {
-              ACGgridList.splice(ACGindex, identical - 2 - (identical % 2));
-              repeatList.push([ACGindex, Math.floor(identical / 2)]);
-              ACGindex += 2 + (identical % 2);
-            }
-          }
-          let swapPairs;
-          if (a[1] < 0) {
-            swapPairs = (-a[1] + 1) % 2;
-            if (-a[1] < 6) {
-              ACGgridList = Array(-a[1]).fill(["small", "large"]).concat(ACGgridList);
-              for (let r = 0; r < repeatList.length; r++) {
-                repeatList[r][0] += -a[1];
-              }
-            } else {
-              ACGgridList = Array(2 + ((-a[1]) % 2)).fill(["small", "large"]).concat(ACGgridList);
-              for (let r = 0; r < repeatList.length; r++) {
-                repeatList[r][0] += 2 + ((-a[1]) % 2);
-              }
-              repeatList.unshift([0, Math.floor(-a[1] / 2)]);
-            }
-          } else {
-            swapPairs = (ACGgridList.length + 1) % 2;
-            if (a[1] < 6) {
-              ACGgridList = ACGgridList.concat(Array(a[1]).fill(["large", "small"]));
-            } else {
-              repeatList.push([ACGgridList.length, Math.floor(a[1] / 2)]);
-              ACGgridList = ACGgridList.concat(Array(2 + (a[1] % 2)).fill(["large", "small"]));
-            }
-          }
-          for (let swapIndex = swapPairs; swapIndex < ACGgridList.length; swapIndex += 2) {
-            ACGgridList[swapIndex] = [ACGgridList[swapIndex][1], ACGgridList[swapIndex][0]];
-          }
-          let shaftOnTop = swapPairs === 1;
-          let gridElement = document.createElement("div");
-          gridElement.setAttribute("class", "ACGgrid");
-          if (shaftOnTop) {
-            gridElement.appendChild(libraryDiv.getElementsByClassName("speedometer")[0].cloneNode(true));
-            gridElement.lastChild.classList.add("row1");
-            gridElement.appendChild(document.createElement("div"));
-          } else {
-            gridElement.appendChild(document.createElement("div"));
-            gridElement.appendChild(libraryDiv.getElementsByClassName("speedometer")[0].cloneNode(true));
-            gridElement.lastChild.classList.add("row2");
-            if (a[1] < 0) {
-              gridElement.lastChild.classList.add("high");
-            }
-          }
-          for (let ACGindex2 = 0; ACGindex2 < ACGgridList.length; ACGindex2++) {
-            if (shaftOnTop) {
-              gridElement.appendChild(libraryDiv.getElementsByClassName("shaft")[0].cloneNode(true));
-              gridElement.appendChild(document.createElement("div"));
-            } else {
-              gridElement.appendChild(document.createElement("div"));
-              gridElement.appendChild(libraryDiv.getElementsByClassName("shaft")[0].cloneNode(true));
-              if (ACGgridList[ACGindex2].some(c => c === "large")) {
-                gridElement.lastChild.classList.add("high");
-              }
-            }
-            if (repeatList.length > 0) {
-              if (repeatList[0][0] === ACGindex2) {
-                let repeatParent = gridElement.children[gridElement.children.length - 2];
-                repeatParent.prepend(libraryDiv.getElementsByClassName("repeat")[0].cloneNode(true));
-                repeatParent.firstChild.children[6].children[0].appendChild(document.createTextNode("x" + repeatList[0][1]));
-                repeatList.shift();
-              }
-            }
-            if (ACGgridList[ACGindex2].some(c => c === "large")) {
-              gridElement.appendChild(libraryDiv.getElementsByClassName(ACGgridList[ACGindex2][0])[0].cloneNode(true));
-              gridElement.appendChild(libraryDiv.getElementsByClassName(ACGgridList[ACGindex2][1])[0].cloneNode(true));
-              gridElement.lastChild.classList.add("high");
-            } else {
-              gridElement.appendChild(libraryDiv.getElementsByClassName("row1")[0].cloneNode(true));
-              if (ACGgridList[ACGindex2][0] === 0) {
-                gridElement.lastChild.classList.add("ECD");
-              } else {
-                gridElement.lastChild.classList.add("ACG");
-                if (ACGgridList[ACGindex2][0] > 0) {
-                  gridElement.lastChild.children[3].classList.add("inputNotes");
-                  gridElement.lastChild.children[3].children[0].appendChild(document.createTextNode(ACGgridList[ACGindex2][0]));
-                } else {
-                  gridElement.lastChild.children[3].classList.add("outputNotes");
-                  gridElement.lastChild.children[3].children[0].appendChild(document.createTextNode(-ACGgridList[ACGindex2][0]));
-                }
-              }
-              gridElement.appendChild(libraryDiv.getElementsByClassName("row2")[0].cloneNode(true));
-              if (ACGgridList[ACGindex2][1] === 0) {
-                gridElement.lastChild.classList.add("ECD");
-              } else {
-                gridElement.lastChild.classList.add("ACG");
-                if (ACGgridList[ACGindex2][1] > 0) {
-                  gridElement.lastChild.children[4].classList.add("inputNotes");
-                  gridElement.lastChild.children[4].children[0].appendChild(document.createTextNode(ACGgridList[ACGindex2][1]));
-                } else {
-                  gridElement.lastChild.children[4].classList.add("outputNotes");
-                  gridElement.lastChild.children[4].children[0].appendChild(document.createTextNode(-ACGgridList[ACGindex2][1]));
-                }
-              }
-            }
-            shaftOnTop = !(shaftOnTop);
-          }
-          if (shaftOnTop) {
-            gridElement.appendChild(libraryDiv.getElementsByClassName("shaft")[0].cloneNode(true));
-            gridElement.appendChild(document.createElement("div"));
-            gridElement.appendChild(libraryDiv.getElementsByClassName("speedometer")[0].cloneNode(true));
-            gridElement.lastChild.classList.add("row1");
-          } else {
-            gridElement.appendChild(document.createElement("div"));
-            gridElement.appendChild(libraryDiv.getElementsByClassName("shaft")[0].cloneNode(true));
-            gridElement.appendChild(document.createElement("div"));
-            gridElement.appendChild(libraryDiv.getElementsByClassName("speedometer")[0].cloneNode(true));
-            gridElement.lastChild.classList.add("row2");
-            if (a[1] > 0) {
-              gridElement.lastChild.classList.add("high");
-              gridElement.children[gridElement.children.length - 3].classList.add("high");
-            }
-          }
-          let speedInOut = [0, 0];
-          if (closest < 256) {
-            speedInOut = [1, closest];
-          } else if (closest < 2560) {
-            speedInOut = [0.1, closest / 10];
-          } else if (closest < 25600) {
-            speedInOut = [0.01, closest / 100];
-          } else if (closest !== Infinity) {
-            speedInOut[1] = closest;
-            while (!(speedInOut[1] < 256)) {
-              speedInOut[1] /= 10;
-            }
-          } else {
-            let c = [Array.from(String(targetRatios[b][0])), Array.from(String(targetRatios[b][1]))];
-            for (d of [0, 1]) {
-              if (c[d].length > 7) {
-                c[d].splice(7, c[d].length - 7);
-              }
-              c[d] = parseInt(String(c[d]).split(",").join(""));
-            }
-            speedInOut[1] = c[0] / c[1];
-            while (!(speedInOut[1] < 256)) {
-              speedInOut[1] /= 10;
-            }
-            while (speedInOut[1] < 25.6) {
-              speedInOut[1] *= 10;
-            }
-          }
-          let speedCat;
-          for (d of [0, 1]) {
-            gridElement.getElementsByClassName("dialRotate")[d].style.transform = "rotate(" + RPMtoAngle(speedInOut[d]) + "deg)";
-            let dispDiv = gridElement.getElementsByClassName("goggle")[d].children[3];
-            if (speedInOut[d] < 1) {
-              speedCat = "None";
-            } else if (speedInOut[d] < 30) {
-              speedCat = "Slow";
-            } else if (speedInOut[d] < 100) {
-              speedCat = "Moderate";
-            } else {
-              speedCat = "Fast";
-            }
-            dispDiv.classList.add("speed" + speedCat);
-            dispDiv.children[3].appendChild(document.createTextNode(speedCat + " (" + (-Math.round(-100 * speedInOut[d]) / 100) + " RPM)"));
-          }
-          let lastDiv = document.createElement("div");
-          lastDiv.appendChild(gridElement);
-          lastDiv.classList.add("scrollContainer");
-          gridListElement.appendChild(lastDiv);
+          gridListElement.appendChild(newWrappedGrid(a, closest));
           if (!resultList[i][1].some(c => arraysEqualCheck(c, a))) {
             resultList[i][1].push(a);
           }
-          lastDiv = document.createElement("div");
+          let lastDiv = document.createElement("div");
           for (let c of a[0]) {
             lastSpan = document.createElement("span");
             if (Array.isArray(c)) {
