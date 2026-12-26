@@ -970,6 +970,10 @@ h2 {
     max-width: 25vw;
   }
 }
+#loading > .brassContainer {
+  position: relative;
+  top: 5vh;
+}
 #resultTop {
   display: flex;
   align-items: center;
@@ -1003,7 +1007,7 @@ h2 {
   flex-grow: 1;
   & .scrollContainer {
     max-width: 25vw;
-    max-height: 90vh;
+    max-height: 88vh;
     > ul {
       min-width: 179px;
       > li {
@@ -1068,6 +1072,9 @@ h2 {
   #inputBottom .scrollContainer {
     max-height: 45vh;
   }
+  #resultTop .scrollContainer {
+    max-height: 85vh;
+  }
   .setupDispON > #resultTop .scrollContainer {
     max-height: 25vh;
   }
@@ -1087,6 +1094,10 @@ h2 {
   #gridList {
     height: 141.47px;
   }
+  #resultTop .scrollContainer {
+    max-height: 82vh;
+    font-size: 15px;
+  }
   .setupDispON > #resultTop .scrollContainer {
     max-height: 32vh;
     font-size: 13px;
@@ -1097,6 +1108,10 @@ h2 {
   #inputBottom button, #resultTop button {
     transform: scale(0.81);
     transform-origin: center;
+  }
+  #loading > .brassContainer {
+    top: 0px;
+    transform: scale(0.8);
   }
   #resultLineMain th {
     min-width: 81px;
@@ -1129,6 +1144,10 @@ h2 {
   #gridList {
     height: 110.27px;
   }
+  #resultTop .scrollContainer {
+    max-height: 78vh;
+    font-size: 13px;
+  }
   .setupDispON > #resultTop .scrollContainer {
     max-height: 27vh;
     font-size: 11px;
@@ -1139,6 +1158,10 @@ h2 {
   #inputBottom button, #resultTop button {
     transform: scale(0.69);
     transform-origin: center;
+  }
+  #loading > .brassContainer {
+    top: -40px;
+    transform: scale(0.6);
   }
   #resultLineMain th {
     min-width: 69px;
