@@ -1,0 +1,8 @@
+# RPM Ratio Finder
+This is the repository for the RPM Ratio Finder, an online tool for finding sequences of Adjustable Chain Gearshifts that match any requested speed ratio.
+
+Here you can submit issues if you found a bug, or if you have any ideas to improve the project. You can also just take a look at the code if you're curious. If you want to use some of this code for your own project, please let me know first and give credit. More specifically, if you'd like to re-create the display effect for the sequences, I have a separate build with just the 3D display code that works standalone. Contact me if you want me to share it with you, or if you just want some basic guidelines so you can make your own display.
+
+There is one known bug I don't plan to fix because it's an edge case I don't think you can run into by accident, and mostly because I'm not sure how to fix it: Inputting an irrational number which, when parsed to a floating point number, finds a perfect match in the approximation algorithm causes that solution to be filtered as *Equal*. That causes that solution to be rejected if you have *Equal* results disabled, despite it not being equal to the irrational number from the start. For example the irrational number ``3+10^-100.1`` is parsed as ``3`` and therefore when searching for strictly lower results sequences that match 3 will be rejected when they shouldn't. I already have a system in place to stop that from happening for *most\** rational numbers, so if you can find a simple way to extend that to this edge case I'm all ears! As long as I don't have to rewrite the whole parsing system...
+
+*\* ``(2^.5)^2`` is a rational number but it's parsed like an irrational number.*
